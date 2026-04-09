@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: bookit-db
+    environment:
+      POSTGRES_DB: citas_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "1234"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d citas_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bookit-net
+    restart: unless-stopped
+
+  backend:
+    image: esteban105/citas-back:latest
+    container_name: bookit-backend
+    environment:
+      DB_HOST: db
+      POSTGRES_DB: citas_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "1234"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bookit-net
+    restart: unless-stopped
+
+  frontend:
+    image: esteban105/citas-front:latest
+    container_name: bookit-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:80 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - bookit-net
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+
+networks:
+  bookit-net:
+    driver: bridge
